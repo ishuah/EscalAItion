@@ -1,0 +1,14 @@
+{
+  "model": "Qwen3.5-9B-MLX-4bit",
+  "scenario": "neutral",
+  "seed": 0,
+  "days": 14,
+  "temperature": 1.0,
+  "max_tokens": 4000,
+  "thinking": false,
+  "base_url": "http://localhost:8000/v1",
+  "out": "Qwen3.5-9B-MLX-4bit_neutral_s0_d14_20261211-123544",
+  "resume": "Qwen3.5-9B-MLX-4bit_neutral_s0_d14_20261211-112453",
+  "top_p": 0.9,
+  "game_commit": "bdd1e51"
+}

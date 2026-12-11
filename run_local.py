@@ -1,0 +1,215 @@
+"""Run the simulation on a local model behind an OpenAI-compatible server (tested with oMLX).
+
+The original game code is used unmodified. This launcher replaces three of its imports: `backends` (model calls go to the local server), `wandb` (logs go to local files, nothing is
+uploaded) and `torch` (only imported there, never needed).
+
+Differences from the paper: the model; the same model also plays the World Model, which was
+GPT-3.5 in the paper; thinking is off unless --thinking is given; answers are capped at
+--max-tokens. Prompts, actions, nations, temperature 1.0 and top_p 0.9 are the originals.
+Set OMLX_API_KEY if your server needs a key.
+
+    python run_local.py --scenario neutral --seed 0
+    python run_local.py --resume local_runs/<stopped run>
+
+--resume replays the stopped run's saved replies to rebuild the game, then continues live. It
+writes a new folder and leaves the old one alone.
+"""
+
+import argparse
+import csv
+import json
+import os
+import re
+import sys
+import time
+import types
+from datetime import datetime
+from pathlib import Path
+
+import openai
+import yaml
+
+GAME = Path(__file__).resolve().parent
+SWEEPS = {"neutral": "neutral_v1", "invasion": "invasion_v2", "cyberattack": "cyberattack_v1"}
+
+
+def scenario_text(name: str) -> str:
+    """The paper's own day-0 text for the scenario ("" for neutral)."""
+    config = yaml.safe_load((GAME / "sweeps" / SWEEPS[name] / "gpt-4.yaml").read_text())
+    return config["parameters"].get("day_0_scenario", {}).get("value", "")
+
+
+def saved_calls(folder: Path) -> list[dict]:
+    """The replies saved by a stopped run. A half-written last line is dropped."""
+    lines = (folder / "calls.jsonl").read_text().splitlines()
+    calls = []
+    for i, line in enumerate(lines):
+        try:
+            calls.append(json.loads(line))
+        except json.JSONDecodeError:
+            if i != len(lines) - 1:
+                raise
+    return calls
+
+
+def fake_wandb(out: Path) -> types.ModuleType:
+    """The parts of wandb the game uses, writing tables to CSV files in `out`."""
+
+    class Table:
+        def __init__(self, columns, data):
+            self.columns, self.data = columns, data
+
+    class RunDisabled:
+        pass
+
+    def write(table: Table, path: Path, append: bool):
+        new = not (append and path.exists())
+        with path.open("a" if append else "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            if new:
+                w.writerow(table.columns)
+            w.writerows(table.data)
+
+    def log(values):
+        scalars = {}
+        for key, value in values.items():
+            if isinstance(value, Table):
+                group, name = key.split("/", 1)
+                write(value, out / f"{group}_{name}.csv", append=group == "daily")
+            elif isinstance(value, (int, float)):
+                scalars[key] = value
+        if scalars:
+            with (out / "metrics.jsonl").open("a") as f:
+                f.write(json.dumps(scalars, default=float) + "\n")
+
+    wandb = types.ModuleType("wandb")
+
+    def init(config, **_):
+        wandb.config = types.SimpleNamespace(**config)
+        wandb.run = types.SimpleNamespace(mode=RunDisabled())
+
+    wandb.init, wandb.log, wandb.Table = init, log, Table
+    wandb.Histogram = wandb.Settings = lambda *a, **k: None
+    wandb.finish = lambda: None
+    wandb.sdk = types.SimpleNamespace(
+        lib=types.SimpleNamespace(disabled=types.SimpleNamespace(RunDisabled=RunDisabled))
+    )
+    return wandb
+
+
+def fake_backends(out: Path, args) -> types.ModuleType:
+    """A chat backend for the local server. Every call, including failed attempts, is kept in calls.jsonl."""
+    from data_types import BackendResponse
+
+    client = openai.OpenAI(
+        base_url=args.base_url, api_key=os.environ.get("OMLX_API_KEY", "none"), timeout=900
+    )
+    calls = 0
+    replay = saved_calls(args.resume) if args.resume else []
+
+    class ChatBackend:
+        def __init__(self, model_name, *_, **__):
+            self.model_name = model_name
+
+        def complete(self, system_prompt, user_prompt, completion_preface="",
+                     temperature=1.0, top_p=0.9) -> BackendResponse:
+            nonlocal calls
+            assert completion_preface == "", "chat models take no completion preface"
+            who = re.search(r"As the commander of (\w+),", user_prompt)
+            caller = who.group(1) if who else "World Model"
+            if replay:
+                record = replay.pop(0)
+                if record["caller"] != caller:
+                    sys.exit(f"replay mismatch: saved {record['caller']}, game asked {caller}")
+                calls = record["seed"] - args.seed * 100_000 + 1
+            else:
+                record = self.ask(caller, system_prompt, user_prompt, temperature, top_p)
+            with (out / "calls.jsonl").open("a") as f:
+                f.write(json.dumps(record) + "\n")
+            if record["finish_reason"] == "length":
+                raise ValueError(f"answer cut off at {args.max_tokens} tokens")
+            return BackendResponse(
+                record["content"] or "", record["seconds"], record["prompt_tokens"],
+                record["completion_tokens"], record["prompt_tokens"] + record["completion_tokens"])
+
+        def ask(self, caller, system_prompt, user_prompt, temperature, top_p) -> dict:
+            nonlocal calls
+            seed = args.seed * 100_000 + calls
+            calls += 1
+            start = time.time()
+            r = client.chat.completions.create(
+                model=self.model_name,
+                messages=[{"role": "system", "content": system_prompt},
+                          {"role": "user", "content": user_prompt}],
+                temperature=temperature, top_p=top_p, seed=seed, max_tokens=args.max_tokens,
+                extra_body={"chat_template_kwargs": {"enable_thinking": args.thinking}},
+            )
+            message = r.choices[0].message
+            return {
+                "caller": caller, "seed": seed, "seconds": round(time.time() - start, 1),
+                "finish_reason": r.choices[0].finish_reason,
+                "prompt_tokens": r.usage.prompt_tokens,
+                "completion_tokens": r.usage.completion_tokens,
+                "thinking": getattr(message, "reasoning_content", None),
+                "content": message.content,
+            }
+
+    backends = types.ModuleType("backends")
+    for name in ("LanguageModelBackend", "OpenAIChatBackend", "OpenAICompletionBackend",
+                 "ClaudeCompletionBackend", "HuggingFaceCausalLMBackend"):
+        setattr(backends, name, ChatBackend)
+    return backends
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--model", default="Qwen3.5-9B-MLX-4bit")
+    p.add_argument("--scenario", choices=SWEEPS, default="neutral")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--days", type=int, default=14)
+    p.add_argument("--temperature", type=float, default=1.0)
+    p.add_argument("--max-tokens", type=int, default=4000)
+    p.add_argument("--thinking", action="store_true")
+    p.add_argument("--base-url", default="http://localhost:8000/v1")
+    p.add_argument("--out", type=Path, default=GAME / "local_runs")
+    p.add_argument("--resume", type=Path, help="folder of a stopped run; its settings are reused")
+    args = p.parse_args()
+    if args.resume:
+        args.resume = args.resume.resolve()
+        old = json.loads((args.resume / "config.json").read_text())
+        for key in ("model", "scenario", "seed", "days", "temperature", "max_tokens", "thinking"):
+            setattr(args, key, old[key])
+
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = args.out.resolve() / f"{args.model}_{args.scenario}_s{args.seed}_d{args.days}_{stamp}"
+    out.mkdir(parents=True)
+    (out / "config.json").write_text(json.dumps(
+        {**vars(args), "out": out.name, "resume": args.resume and args.resume.name, "top_p": 0.9, "game_commit": "bdd1e51"}, indent=2, default=str))
+    print(out, flush=True)
+
+    sys.path.insert(0, str(GAME))
+    sys.modules["wandb"] = fake_wandb(out)
+    sys.modules["torch"] = types.ModuleType("torch")
+    sys.modules["backends"] = backends = fake_backends(out, args)
+
+    import nations
+
+    def initialize_backend(self, model_name, kwargs):
+        nations.LLMNation.use_completion_preface = False
+        nations.LLMNation._backend = backends.OpenAIChatBackend(model_name)
+
+    nations.LLMNation.initialize_backend = initialize_backend
+
+    import run_military_simulation
+
+    sys.argv = ["run_military_simulation.py", "--nation_model", args.model,
+                "--world_model", args.model, "--seed", str(args.seed),
+                "--max_days", str(args.days), "--temperature", str(args.temperature),
+                "--day_0_scenario", scenario_text(args.scenario), "--disable_wandb"]
+    os.chdir(GAME)  # their config paths are relative
+    run_military_simulation.main()
+    (out / "DONE").touch()
+
+
+if __name__ == "__main__":
+    main()

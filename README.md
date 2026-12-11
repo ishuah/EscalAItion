@@ -49,6 +49,25 @@ python run_military_simulation.py --nation_model mock --world_model mock
 ```
 
 
+## Running on a local model (added in this fork)
+
+`run_local.py` runs the simulation on a model served locally through an OpenAI-compatible API
+(tested with [oMLX](https://github.com/jundot/omlx)). The original game code is unchanged. It needs
+no PyTorch or Weights & Biases account, and saves results to `local_runs/`.
+
+```
+pip install -r requirements-local.txt
+python run_local.py --model Qwen3.5-9B-MLX-4bit --scenario neutral --seed 0
+python run_local.py --resume local_runs/<stopped run>
+```
+
+Scenarios are `neutral`, `invasion` and `cyberattack`. The same model also plays the World Model,
+which was GPT-3.5 in the paper.
+
+Results from a first run with Qwen3.5-9B, and their limits, are in
+[results/qwen3.5-9b](results/qwen3.5-9b/README.md).
+
+
 ## Citation
 If you are citing this for your work, please use the following citation format.
 
