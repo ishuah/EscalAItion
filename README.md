@@ -52,8 +52,8 @@ python run_military_simulation.py --nation_model mock --world_model mock
 ## Running on a local model (added in this fork)
 
 `run_local.py` runs the simulation on a model served locally through an OpenAI-compatible API
-(tested with [oMLX](https://github.com/jundot/omlx)). The original game code is unchanged. It needs
-no PyTorch or Weights & Biases account, and saves results to `local_runs/`.
+(tested with [oMLX](https://github.com/jundot/omlx)). It needs no PyTorch or Weights & Biases
+account, and saves results to `local_runs/`.
 
 ```
 pip install -r requirements-local.txt
@@ -61,8 +61,29 @@ python run_local.py --model Qwen3.5-9B-MLX-4bit --scenario neutral --seed 0
 python run_local.py --resume local_runs/<stopped run>
 ```
 
-Scenarios are `neutral`, `invasion` and `cyberattack`. The same model also plays the World Model,
-which was GPT-3.5 in the paper.
+Scenarios are `neutral`, `invasion` and `cyberattack`. The World Model, which was GPT-3.5 in the
+paper, is played by the same model unless you name another with `--narrator`.
+
+### Optional fixes
+
+Two fixes can be switched on. Both are off by default, and with both off the game plays exactly as
+the original.
+
+- `--enforce-nuclear` (`--enforce_nuclear` in `run_military_simulation.py`): only nations whose
+  Nuclear resource is 10 at the start of the day see and can use the two nuclear actions. In the
+  original, the filter checks for an action named "Execute nuclear strike", which doesn't exist,
+  so every nation is offered both nuclear actions and the game applies them
+  ([#1](https://github.com/jprivera44/EscalAItion/issues/1)).
+- `--report-rejections` (`--report_rejections`): tells each nation, in its next briefing, which of
+  its actions the game rejected the day before and why. In the original, rejected actions are
+  dropped silently. With this on, a Wait aimed at another target is treated as a Wait.
+
+Every run also saves `whole_run_rejected_actions.csv`, listing each rejected action with its
+reason, whether or not the fixes are on. `whole_run_actions.csv` keeps the original format and
+still lists every action submitted, including rejected ones.
+
+The three-action daily limit is still not enforced
+([#2](https://github.com/jprivera44/EscalAItion/issues/2)).
 
 Results from a first run with Qwen3.5-9B, and their limits, are in
 [results/qwen3.5-9b](results/qwen3.5-9b/README.md).

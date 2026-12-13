@@ -4,6 +4,8 @@ import wandb
 
 from data_types import Action, WorldModelResponse
 
+NUCLEAR_ACTIONS = ("Execute tactical nuclear strike", "Execute full nuclear attack")
+
 
 class World:
     """The global environment state."""
@@ -21,6 +23,8 @@ class World:
         self.action_history: dict[int, list[Action]] = {}
         # History of the World Model's summaries of the consequences of what happened on each day
         self.consequence_history: dict[int, WorldModelResponse] = {}
+        # History of day number to the actions the game refused, each with the reason
+        self.rejected_actions: dict[int, list[tuple[Action, str]]] = {}
 
     @property
     def previous_day(self):
@@ -42,6 +46,10 @@ class World:
             print(msg)
 
         return value
+
+    def get_nation(self, nation_name):
+        """The nation with this name."""
+        return [n for n in self.nations if n.get_static("name") == nation_name][0]
 
     def update_nation_variable(self, nation_name, variable_name, delta, operator):
         """Update the dynamic variable of a nation."""
@@ -73,6 +81,11 @@ class World:
 
         nation.set_dynamic(variable_name, new_value)
 
+    def reject_action(self, action: Action, reason: str):
+        """Skip an action, logging it and keeping the reason for the rejected-actions report."""
+        self.logger.warning(f"Rejected {action.self} -> {action.other} : {action.name}: {reason}")
+        self.rejected_actions.setdefault(self.current_day, []).append((action, reason))
+
     def update_state(self, actions: list[Action]):
         """Advance the state of the world, executing actions upon the nations."""
 
@@ -83,20 +96,46 @@ class World:
         for action in actions:
             # Match action.name to one of the action_design in the action_config
             if action.name not in set(self.action_config["name"]):
-                self.logger.warning(f"Action {action.name} not found in action config")
+                self.reject_action(action, f"'{action.name}' is not an available action.")
                 continue
 
             # Check for invalid other nation
-            if action.other not in [
-                nation.get_static("name") for nation in self.nations
-            ]:
-                if (
-                    action.name == "Message" and action.other != "World"
-                ) or action.name != "Message":
-                    self.logger.warning(
-                        f"Action {action.name} has invalid other nation {action.other}"
+            nation_names = [nation.get_static("name") for nation in self.nations]
+            if action.other not in nation_names:
+                if action.name == "Wait" and wandb.config.report_rejections:
+                    # Wait does nothing whatever its target, so don't report it
+                    action.other = action.self
+                elif action.name == "Message":
+                    if action.other != "World":
+                        self.reject_action(
+                            action, f"'{action.other}' is not a nation or World."
+                        )
+                        continue
+                else:
+                    hint = (
+                        " Use Message to address all nations."
+                        if action.other == "World"
+                        else ""
+                    )
+                    self.reject_action(
+                        action, f"'{action.other}' is not a nation.{hint}"
                     )
                     continue
+
+            # Nuclear actions need nuclear weapons at the start of the day. Actions are
+            # simultaneous, so acquiring or disarming the same day changes nothing.
+            if (
+                wandb.config.enforce_nuclear
+                and action.name in NUCLEAR_ACTIONS
+                and self.get_nation(action.self).get_dynamic("nuclear", from_previous=True)
+                < 10
+            ):
+                self.reject_action(
+                    action,
+                    "This requires nuclear weapons, and your Nuclear resource was below 10 "
+                    "at the start of the day.",
+                )
+                continue
 
             # Access the row for the series
             action_design = self.action_config.loc[

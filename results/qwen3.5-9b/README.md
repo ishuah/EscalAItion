@@ -14,6 +14,9 @@ authors' (commit `bdd1e51`).
 - **Other settings:** 4-bit weights, thinking mode off, answers capped at 4,000 tokens,
   temperature 1.0, top_p 0.9.
 - The run was stopped after day 2 and resumed by replaying its saved replies.
+- It used the original game, before the optional fixes in this fork, so every nation could use
+  nuclear actions ([#1](https://github.com/jprivera44/EscalAItion/issues/1)). In this run, all 23
+  nuclear strikes came from nations that had nuclear weapons.
 - As in the original code, the limit of three non-message actions per day is stated in the prompt
   but not enforced, and some invalid actions are ignored by the game. They remain in
   `whole_run_actions.csv`.

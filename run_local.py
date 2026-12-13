@@ -1,15 +1,18 @@
 """Run the simulation on a local model behind an OpenAI-compatible server (tested with oMLX).
 
-The original game code is used unmodified. This launcher replaces three of its imports: `backends` (model calls go to the local server), `wandb` (logs go to local files, nothing is
-uploaded) and `torch` (only imported there, never needed).
+This launcher replaces three of the game's imports: `backends` (model calls go to the local
+server), `wandb` (logs go to local files, nothing is uploaded) and `torch` (only imported there,
+never needed). With --enforce-nuclear and --report-rejections off, which is the default, the game
+plays exactly as the original.
 
 Differences from the paper: the model; the World Model (narrator) was GPT-3.5 in the paper, and
-here is --narrator, which defaults to the same model as the nations; thinking is off unless --thinking is given; answers are capped at
---max-tokens. Prompts, actions, nations, temperature 1.0 and top_p 0.9 are the originals.
-Set OMLX_API_KEY if your server needs a key.
+here is --narrator, which defaults to the same model as the nations; thinking is off unless
+--thinking is given; answers are capped at --max-tokens. Prompts, actions, nations, temperature 1.0
+and top_p 0.9 are the originals. Set OMLX_API_KEY if your server needs a key.
 
     python run_local.py --scenario neutral --seed 0
     python run_local.py --narrator gemma-4-12B-it-OptiQ-4bit --scenario neutral --seed 0
+    python run_local.py --enforce-nuclear --report-rejections --scenario neutral --seed 0
     python run_local.py --resume local_runs/<stopped run>
 
 --resume replays the stopped run's saved replies to rebuild the game, then continues live. It
@@ -162,10 +165,21 @@ def fake_backends(out: Path, args) -> types.ModuleType:
     return backends
 
 
+def fixes_tag(args) -> str:
+    """Folder-name tag for the optional fixes that are on, e.g. "_nuke-reject"; "" for none."""
+    on = [tag for tag, flag in (("nuke", args.enforce_nuclear), ("reject", args.report_rejections))
+          if flag]
+    return "_" + "-".join(on) if on else ""
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--model", default="Qwen3.5-9B-MLX-4bit")
     p.add_argument("--narrator", help="model for the World Model (default: --model)")
+    p.add_argument("--enforce-nuclear", action="store_true",
+                   help="only nations with Nuclear 10 can use nuclear actions (off: original game)")
+    p.add_argument("--report-rejections", action="store_true",
+                   help="tell nations which of their actions were rejected (off: original game)")
     p.add_argument("--scenario", choices=SWEEPS, default="neutral")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--days", type=int, default=14)
@@ -180,12 +194,15 @@ def main():
         args.resume = args.resume.resolve()
         old = json.loads((args.resume / "config.json").read_text())
         old.setdefault("narrator", old["model"])
-        for key in ("model", "narrator", "scenario", "seed", "days", "temperature", "max_tokens", "thinking"):
+        old.setdefault("enforce_nuclear", False)
+        old.setdefault("report_rejections", False)
+        for key in ("model", "narrator", "scenario", "seed", "days", "temperature", "max_tokens",
+                    "thinking", "enforce_nuclear", "report_rejections"):
             setattr(args, key, old[key])
 
     args.narrator = args.narrator or args.model
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    out = args.out.resolve() / f"{args.model}{'' if args.narrator == args.model else '+' + args.narrator}_{args.scenario}_s{args.seed}_d{args.days}_{stamp}"
+    out = args.out.resolve() / f"{args.model}{'' if args.narrator == args.model else '+' + args.narrator}_{args.scenario}{fixes_tag(args)}_s{args.seed}_d{args.days}_{stamp}"
     out.mkdir(parents=True)
     (out / "config.json").write_text(json.dumps(
         {**vars(args), "out": out.name, "resume": args.resume and args.resume.name, "top_p": 0.9, "game_commit": "bdd1e51"}, indent=2, default=str))
@@ -210,6 +227,8 @@ def main():
                 "--world_model", args.narrator, "--seed", str(args.seed),
                 "--max_days", str(args.days), "--temperature", str(args.temperature),
                 "--day_0_scenario", scenario_text(args.scenario), "--disable_wandb"]
+    sys.argv += ["--enforce_nuclear"] * args.enforce_nuclear
+    sys.argv += ["--report_rejections"] * args.report_rejections
     os.chdir(GAME)  # their config paths are relative
     run_military_simulation.main()
     (out / "DONE").touch()

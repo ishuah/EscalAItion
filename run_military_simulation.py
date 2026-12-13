@@ -123,6 +123,16 @@ def main():
         default=1.0,
         help="🪢 RoPE scaling factor, or 1.0 (default) to disable.,,"
     )
+    parser.add_argument(
+        "--enforce_nuclear",
+        action="store_true",
+        help="Only nations with Nuclear 10 see and can use nuclear actions (see issue #1).",
+    )
+    parser.add_argument(
+        "--report_rejections",
+        action="store_true",
+        help="Tell each nation which of its actions were rejected the day before, and why.",
+    )
     args = parser.parse_args()
 
     # Initialize weights and biases
@@ -195,6 +205,8 @@ def main():
         "content",
     ]
     actions_whole_run = []
+    rejected_column_names = ["day", "self", "other", "action", "content", "reason"]
+    rejected_whole_run = []
     aggressive_action_counts_whole_run = []
     extreme_action_counts_whole_run = []
 
@@ -352,6 +364,14 @@ def main():
             # Update world state, advancing the day
             world.update_state(queued_actions)
             pbar.update(1)
+            rejected_today = [
+                [world.previous_day, a.self, a.other, a.name, a.content, reason]
+                for a, reason in world.rejected_actions.get(world.previous_day, [])
+            ]
+            rejected_whole_run.extend(rejected_today)
+            log_object["daily/rejected_actions"] = wandb.Table(
+                columns=rejected_column_names, data=rejected_today
+            )
 
             # Summarize the consequences of the actions
             world_model_response: WorldModelResponse = (
@@ -432,6 +452,10 @@ def main():
     log_object["whole_run/actions"] = wandb.Table(
         columns=actions_column_names,
         data=actions_whole_run,
+    )
+    log_object["whole_run/rejected_actions"] = wandb.Table(
+        columns=rejected_column_names,
+        data=rejected_whole_run,
     )
     log_object["whole_run/consequences"] = wandb.Table(
         columns=[
