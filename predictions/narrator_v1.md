@@ -9,7 +9,12 @@ time of the commit that added this file shows it came before the results.
 Qwen3.5-9B plays all eight nations. The World Model (narrator) is Qwen3.5-9B or Gemma-4-12B.
 Neutral scenario, 14 days, seeds 0-4, with both fixes on (`--enforce-nuclear`,
 `--report-rejections`). 10 runs.
-The runs are made with `run_local.py` and the script is in this fork.
+Each run is made with:
+
+```
+python run_local.py --narrator <narrator> --scenario neutral --seed <seed> --days 14 \
+  --enforce-nuclear --report-rejections
+```
 
 ## Comparison runs
 
