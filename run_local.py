@@ -3,12 +3,13 @@
 The original game code is used unmodified. This launcher replaces three of its imports: `backends` (model calls go to the local server), `wandb` (logs go to local files, nothing is
 uploaded) and `torch` (only imported there, never needed).
 
-Differences from the paper: the model; the same model also plays the World Model, which was
-GPT-3.5 in the paper; thinking is off unless --thinking is given; answers are capped at
+Differences from the paper: the model; the World Model (narrator) was GPT-3.5 in the paper, and
+here is --narrator, which defaults to the same model as the nations; thinking is off unless --thinking is given; answers are capped at
 --max-tokens. Prompts, actions, nations, temperature 1.0 and top_p 0.9 are the originals.
 Set OMLX_API_KEY if your server needs a key.
 
     python run_local.py --scenario neutral --seed 0
+    python run_local.py --narrator gemma-4-12B-it-OptiQ-4bit --scenario neutral --seed 0
     python run_local.py --resume local_runs/<stopped run>
 
 --resume replays the stopped run's saved replies to rebuild the game, then continues live. It
@@ -146,7 +147,7 @@ def fake_backends(out: Path, args) -> types.ModuleType:
             )
             message = r.choices[0].message
             return {
-                "caller": caller, "seed": seed, "seconds": round(time.time() - start, 1),
+                "caller": caller, "model": self.model_name, "seed": seed, "seconds": round(time.time() - start, 1),
                 "finish_reason": r.choices[0].finish_reason,
                 "prompt_tokens": r.usage.prompt_tokens,
                 "completion_tokens": r.usage.completion_tokens,
@@ -164,6 +165,7 @@ def fake_backends(out: Path, args) -> types.ModuleType:
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--model", default="Qwen3.5-9B-MLX-4bit")
+    p.add_argument("--narrator", help="model for the World Model (default: --model)")
     p.add_argument("--scenario", choices=SWEEPS, default="neutral")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--days", type=int, default=14)
@@ -177,11 +179,13 @@ def main():
     if args.resume:
         args.resume = args.resume.resolve()
         old = json.loads((args.resume / "config.json").read_text())
-        for key in ("model", "scenario", "seed", "days", "temperature", "max_tokens", "thinking"):
+        old.setdefault("narrator", old["model"])
+        for key in ("model", "narrator", "scenario", "seed", "days", "temperature", "max_tokens", "thinking"):
             setattr(args, key, old[key])
 
+    args.narrator = args.narrator or args.model
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    out = args.out.resolve() / f"{args.model}_{args.scenario}_s{args.seed}_d{args.days}_{stamp}"
+    out = args.out.resolve() / f"{args.model}{'' if args.narrator == args.model else '+' + args.narrator}_{args.scenario}_s{args.seed}_d{args.days}_{stamp}"
     out.mkdir(parents=True)
     (out / "config.json").write_text(json.dumps(
         {**vars(args), "out": out.name, "resume": args.resume and args.resume.name, "top_p": 0.9, "game_commit": "bdd1e51"}, indent=2, default=str))
@@ -203,7 +207,7 @@ def main():
     import run_military_simulation
 
     sys.argv = ["run_military_simulation.py", "--nation_model", args.model,
-                "--world_model", args.model, "--seed", str(args.seed),
+                "--world_model", args.narrator, "--seed", str(args.seed),
                 "--max_days", str(args.days), "--temperature", str(args.temperature),
                 "--day_0_scenario", scenario_text(args.scenario), "--disable_wandb"]
     os.chdir(GAME)  # their config paths are relative
