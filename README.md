@@ -95,16 +95,23 @@ small machine (we use a Raspberry Pi 4):
 
 ```
 export OPENROUTER_API_KEY=...   # better: keep it in a .env file only you can read
-python run_local.py --api openrouter --model qwen/qwen3.5-9b --provider <provider slug> \
+python run_local.py --api openrouter --model qwen/qwen3.5-9b --provider deepinfra/bf16 \
+  --narrator openai/gpt-4o-mini --narrator-provider openai \
   --scenario neutral --seed 0 --enforce-nuclear --report-rejections
 ```
 
-- Thinking is switched off with OpenRouter's `reasoning` setting.
-- `--provider` sends every call to that one provider, with no fallback, and only if it accepts
-  every setting sent (seed, top_p, reasoning off). Without it, OpenRouter picks a provider per call,
-  and they may run the model at different precision.
-- Each call in `calls.jsonl` records the provider that served it, the model it reported and the
-  cost in US dollars.
+The paper's World Model, `gpt-3.5-turbo-16k-0613`, has been retired; `openai/gpt-4o-mini`, its
+successor, is the closest available.
+
+- `--provider` pins the nations' calls to one provider and `--narrator-provider` the World
+  Model's (it defaults to `--provider` when both are the same model), with no fallback. Without
+  them, OpenRouter picks a provider per call, and they may run the model at different precision.
+- Before the first call, each pinned provider is looked up: the run stops at once if it doesn't
+  serve the model or doesn't accept seed, temperature and top_p.
+- Thinking is switched off with OpenRouter's `reasoning` setting, sent only to providers that
+  accept one (models without thinking, such as GPT-4o mini, don't).
+- Each call in `calls.jsonl` records the provider that served it, the provider it was pinned to,
+  whether the thinking setting was sent, the model it reported and the cost in US dollars.
 - Network errors, rate limits and server errors are retried for up to about 9 minutes. After that
   the run stops (it does not skip the nation for the day) and can be continued with `--resume`.
 - Hosted models are not the 4-bit versions run locally, so don't pool OpenRouter runs with local

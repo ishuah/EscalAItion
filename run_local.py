@@ -12,12 +12,17 @@ here is --narrator, which defaults to the same model as the nations; thinking is
 and top_p 0.9 are the originals. Set OMLX_API_KEY if your server needs a key.
 
 With --api openrouter, the key comes from OPENROUTER_API_KEY and models are OpenRouter ids
-(e.g. qwen/qwen3.5-9b). --provider pins every call to one provider, with no fallback, and
-routes only to providers that accept every setting sent (seed, top_p, reasoning off). Each call
-records the provider that served it and its cost.
+(e.g. qwen/qwen3.5-9b). --provider pins the nations' calls to one provider, and
+--narrator-provider the World Model's, with no fallback, and only to providers that accept every
+setting sent. Before the first live call to a pinned model, its endpoints are looked up: the run
+stops if the provider lacks seed, temperature or top_p, and the thinking setting is sent only if
+the provider accepts one. Each call records the provider that served it, its cost and whether the
+thinking setting was sent.
 
     python run_local.py --scenario neutral --seed 0
     python run_local.py --api openrouter --model qwen/qwen3.5-9b --provider <slug> --seed 0
+    python run_local.py --api openrouter --model qwen/qwen3.5-9b --provider deepinfra/bf16 \
+        --narrator openai/gpt-4o-mini --narrator-provider openai --seed 0
     python run_local.py --narrator gemma-4-12B-it-OptiQ-4bit --scenario neutral --seed 0
     python run_local.py --enforce-nuclear --report-rejections --scenario neutral --seed 0
     python run_local.py --resume local_runs/<stopped run>
@@ -45,6 +50,10 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1"
 
 class NoChoices(Exception):
     """OpenRouter answered 200 with an error and no choices."""
+
+
+class BadSetup(BaseException):
+    """A pinned provider can't be used for its model: a settings problem, not worth resuming."""
 
 
 class ApiUnavailable(BaseException):
@@ -133,6 +142,28 @@ def fake_backends(out: Path, args) -> types.ModuleType:
     client = openai.OpenAI(base_url=args.base_url, api_key=key or "none", timeout=900)
     calls = 0
     replay = saved_calls(args.resume) if args.resume else []
+    accepts_reasoning = {}  # (model, provider) -> bool, looked up before the first live call
+
+    def provider_accepts_reasoning(model: str, provider: str) -> bool:
+        """Check the pinned provider serves `model` with the settings the game needs, and say
+        whether it accepts a thinking setting. Stops the run if it can't be used."""
+        if (model, provider) not in accepts_reasoning:
+            try:
+                data = client.get(f"/models/{model}/endpoints", cast_to=object)["data"]
+            except (openai.APIError, KeyError, TypeError) as e:
+                raise ApiUnavailable(f"could not look up the endpoints of {model}: {e}") from e
+            mine = [e for e in data["endpoints"]
+                    if e.get("tag") == provider or (e.get("tag") or "").startswith(provider + "/")]
+            if not mine:
+                raise BadSetup(f"{provider} does not serve {model}; it is served by "
+                                     f"{sorted(e.get('tag') for e in data['endpoints'])}")
+            for e in mine:
+                missing = {"seed", "temperature", "top_p"} - set(e.get("supported_parameters") or [])
+                if missing:
+                    raise BadSetup(f"{e.get('tag')} does not accept {sorted(missing)} for {model}")
+            accepts_reasoning[model, provider] = all(
+                "reasoning" in (e.get("supported_parameters") or []) for e in mine)
+        return accepts_reasoning[model, provider]
 
     class ChatBackend:
         def __init__(self, model_name, *_, **__):
@@ -163,11 +194,21 @@ def fake_backends(out: Path, args) -> types.ModuleType:
             nonlocal calls
             seed = args.seed * 100_000 + calls
             calls += 1
+            provider = args.narrator_provider if caller == "World Model" else args.provider
+            send_reasoning = True
+            if args.api == "openrouter" and not accepts_reasoning:
+                # Before the first live call, check every pinned provider, nations' and narrator's
+                for model, pinned in ((args.model, args.provider), (args.narrator, args.narrator_provider)):
+                    if pinned:
+                        provider_accepts_reasoning(model, pinned)
             if args.api == "openrouter":
-                extra = {"reasoning": {"enabled": args.thinking}, "usage": {"include": True}}
-                if args.provider:
-                    extra["provider"] = {"order": [args.provider], "allow_fallbacks": False,
+                extra = {"usage": {"include": True}}
+                if provider:
+                    send_reasoning = provider_accepts_reasoning(self.model_name, provider)
+                    extra["provider"] = {"order": [provider], "allow_fallbacks": False,
                                          "require_parameters": True}
+                if send_reasoning:
+                    extra["reasoning"] = {"enabled": args.thinking}
             else:
                 extra = {"chat_template_kwargs": {"enable_thinking": args.thinking}}
             for wait in (*RETRY_WAITS, None):
@@ -200,7 +241,8 @@ def fake_backends(out: Path, args) -> types.ModuleType:
                 "content": message.content,
             }
             if args.api == "openrouter":
-                record |= {"provider": (r.model_extra or {}).get("provider"), "served_model": r.model,
+                record |= {"provider": (r.model_extra or {}).get("provider"), "provider_pinned": provider,
+                           "thinking_setting_sent": send_reasoning, "served_model": r.model,
                            "cost": usage.get("cost")}
             return record
 
@@ -248,7 +290,9 @@ def main():
     p.add_argument("--max-tokens", type=int, default=4000)
     p.add_argument("--thinking", action="store_true")
     p.add_argument("--api", choices=("local", "openrouter"), default="local")
-    p.add_argument("--provider", help="OpenRouter provider slug to pin every call to")
+    p.add_argument("--provider", help="OpenRouter provider (e.g. deepinfra or deepinfra/bf16) to pin the nations' calls to")
+    p.add_argument("--narrator-provider",
+                   help="provider to pin the World Model's calls to (default: --provider, if the narrator is the same model)")
     p.add_argument("--base-url", help="default: http://localhost:8000/v1, or OpenRouter's with --api openrouter")
     p.add_argument("--out", type=Path, default=GAME / "local_runs")
     p.add_argument("--resume", type=Path, help="folder of a stopped run; its settings are reused")
@@ -261,13 +305,19 @@ def main():
         old.setdefault("report_rejections", False)
         old.setdefault("api", "local")
         old.setdefault("provider", None)
+        old.setdefault("narrator_provider", old["provider"] if old["narrator"] == old["model"] else None)
         for key in ("model", "narrator", "scenario", "seed", "days", "temperature", "max_tokens",
-                    "thinking", "enforce_nuclear", "report_rejections", "api", "provider"):
+                    "thinking", "enforce_nuclear", "report_rejections", "api", "provider",
+                    "narrator_provider"):
             setattr(args, key, old[key])
 
     args.narrator = args.narrator or args.model
-    if args.provider and args.api != "openrouter":
-        sys.exit("--provider needs --api openrouter.")
+    if (args.provider or args.narrator_provider) and args.api != "openrouter":
+        sys.exit("--provider and --narrator-provider need --api openrouter.")
+    if args.narrator == args.model and not args.narrator_provider:
+        args.narrator_provider = args.provider
+    if args.provider and args.narrator != args.model and not args.narrator_provider:
+        sys.exit("The narrator is a different model: give --narrator-provider too, so its calls are pinned.")
     if args.api == "openrouter" and not args.resume and not os.environ.get("OPENROUTER_API_KEY"):
         sys.exit("Set OPENROUTER_API_KEY to use --api openrouter.")
     args.base_url = args.base_url or (OPENROUTER_URL if args.api == "openrouter" else "http://localhost:8000/v1")
@@ -306,6 +356,8 @@ def main():
     os.chdir(GAME)  # their config paths are relative
     try:
         run_military_simulation.main()
+    except BadSetup as e:
+        sys.exit(f"Stopped before any live call: {e}\nFix --provider / --narrator-provider and start a new run.")
     except ApiUnavailable as e:
         sys.exit(f"Stopped: {e}\nNothing was skipped. Continue with: python run_local.py --resume {out}")
     (out / "DONE").touch()
