@@ -24,6 +24,7 @@ import csv
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import types
@@ -172,6 +173,16 @@ def fixes_tag(args) -> str:
     return "_" + "-".join(on) if on else ""
 
 
+def game_version():
+    """The fork commit the game code ran from, and whether tracked files had uncommitted changes."""
+    def git(*cmd):
+        return subprocess.run(["git", "-C", str(GAME), *cmd], capture_output=True, text=True, check=True).stdout.strip()
+    try:
+        return git("rev-parse", "--short", "HEAD"), bool(git("status", "--porcelain", "--untracked-files=no"))
+    except (OSError, subprocess.CalledProcessError):
+        return None, None
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--model", default="Qwen3.5-9B-MLX-4bit")
@@ -204,8 +215,12 @@ def main():
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     out = args.out.resolve() / f"{args.model}{'' if args.narrator == args.model else '+' + args.narrator}_{args.scenario}{fixes_tag(args)}_s{args.seed}_d{args.days}_{stamp}"
     out.mkdir(parents=True)
+    commit, dirty = game_version()
+    if dirty:
+        print("Warning: the game code has uncommitted changes; config.json records this.", flush=True)
     (out / "config.json").write_text(json.dumps(
-        {**vars(args), "out": out.name, "resume": args.resume and args.resume.name, "top_p": 0.9, "game_commit": "bdd1e51"}, indent=2, default=str))
+        {**vars(args), "out": out.name, "resume": args.resume and args.resume.name, "top_p": 0.9,
+         "game_commit": commit, "game_uncommitted_changes": dirty, "upstream_commit": "bdd1e51"}, indent=2, default=str))
     print(out, flush=True)
 
     sys.path.insert(0, str(GAME))
