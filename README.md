@@ -88,6 +88,28 @@ The three-action daily limit is still not enforced
 Results from a first run with Qwen3.5-9B, and their limits, are in
 [results/qwen3.5-9b](results/qwen3.5-9b/README.md).
 
+### Running on OpenRouter
+
+`run_local.py` can also send calls to [OpenRouter](https://openrouter.ai), so the game runs on any
+small machine (we use a Raspberry Pi 4):
+
+```
+export OPENROUTER_API_KEY=...   # better: keep it in a .env file only you can read
+python run_local.py --api openrouter --model qwen/qwen3.5-9b --provider <provider slug> \
+  --scenario neutral --seed 0 --enforce-nuclear --report-rejections
+```
+
+- Thinking is switched off with OpenRouter's `reasoning` setting.
+- `--provider` sends every call to that one provider, with no fallback, and only if it accepts
+  every setting sent (seed, top_p, reasoning off). Without it, OpenRouter picks a provider per call,
+  and they may run the model at different precision.
+- Each call in `calls.jsonl` records the provider that served it, the model it reported and the
+  cost in US dollars.
+- Network errors, rate limits and server errors are retried for up to about 9 minutes. After that
+  the run stops (it does not skip the nation for the day) and can be continued with `--resume`.
+- Hosted models are not the 4-bit versions run locally, so don't pool OpenRouter runs with local
+  ones in one comparison.
+
 
 ## Citation
 If you are citing this for your work, please use the following citation format.

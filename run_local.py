@@ -1,4 +1,5 @@
-"""Run the simulation on a local model behind an OpenAI-compatible server (tested with oMLX).
+"""Run the simulation on a local model behind an OpenAI-compatible server (tested with oMLX),
+or on OpenRouter with --api openrouter.
 
 This launcher replaces three of the game's imports: `backends` (model calls go to the local
 server), `wandb` (logs go to local files, nothing is uploaded) and `torch` (only imported there,
@@ -10,7 +11,13 @@ here is --narrator, which defaults to the same model as the nations; thinking is
 --thinking is given; answers are capped at --max-tokens. Prompts, actions, nations, temperature 1.0
 and top_p 0.9 are the originals. Set OMLX_API_KEY if your server needs a key.
 
+With --api openrouter, the key comes from OPENROUTER_API_KEY and models are OpenRouter ids
+(e.g. qwen/qwen3.5-9b). --provider pins every call to one provider, with no fallback, and
+routes only to providers that accept every setting sent (seed, top_p, reasoning off). Each call
+records the provider that served it and its cost.
+
     python run_local.py --scenario neutral --seed 0
+    python run_local.py --api openrouter --model qwen/qwen3.5-9b --provider <slug> --seed 0
     python run_local.py --narrator gemma-4-12B-it-OptiQ-4bit --scenario neutral --seed 0
     python run_local.py --enforce-nuclear --report-rejections --scenario neutral --seed 0
     python run_local.py --resume local_runs/<stopped run>
@@ -32,6 +39,22 @@ from datetime import datetime
 from pathlib import Path
 
 import openai
+
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+
+
+class NoChoices(Exception):
+    """OpenRouter answered 200 with an error and no choices."""
+
+
+class ApiUnavailable(BaseException):
+    """The model API failed for good. A BaseException, so the game's `except Exception` retry
+    loop can't catch it and skip the nation for the day: the run stops and can be resumed."""
+
+
+# Transient failures worth waiting out: the network, timeouts, rate limits, server errors.
+TRANSIENT = (openai.APIConnectionError, openai.RateLimitError, openai.InternalServerError, NoChoices)
+RETRY_WAITS = (10, 30, 60, 120, 300)  # seconds; after the last, the run stops and can be resumed
 import yaml
 
 GAME = Path(__file__).resolve().parent
@@ -106,9 +129,8 @@ def fake_backends(out: Path, args) -> types.ModuleType:
     """A chat backend for the local server. Every call, including failed attempts, is kept in calls.jsonl."""
     from data_types import BackendResponse
 
-    client = openai.OpenAI(
-        base_url=args.base_url, api_key=os.environ.get("OMLX_API_KEY", "none"), timeout=900
-    )
+    key = os.environ.get("OPENROUTER_API_KEY" if args.api == "openrouter" else "OMLX_API_KEY")
+    client = openai.OpenAI(base_url=args.base_url, api_key=key or "none", timeout=900)
     calls = 0
     replay = saved_calls(args.resume) if args.resume else []
 
@@ -141,29 +163,57 @@ def fake_backends(out: Path, args) -> types.ModuleType:
             nonlocal calls
             seed = args.seed * 100_000 + calls
             calls += 1
-            start = time.time()
-            r = client.chat.completions.create(
-                model=self.model_name,
-                messages=[{"role": "system", "content": system_prompt},
-                          {"role": "user", "content": user_prompt}],
-                temperature=temperature, top_p=top_p, seed=seed, max_tokens=args.max_tokens,
-                extra_body={"chat_template_kwargs": {"enable_thinking": args.thinking}},
-            )
+            if args.api == "openrouter":
+                extra = {"reasoning": {"enabled": args.thinking}, "usage": {"include": True}}
+                if args.provider:
+                    extra["provider"] = {"order": [args.provider], "allow_fallbacks": False,
+                                         "require_parameters": True}
+            else:
+                extra = {"chat_template_kwargs": {"enable_thinking": args.thinking}}
+            for wait in (*RETRY_WAITS, None):
+                start = time.time()
+                try:
+                    r = client.chat.completions.create(
+                        model=self.model_name,
+                        messages=[{"role": "system", "content": system_prompt},
+                                  {"role": "user", "content": user_prompt}],
+                        temperature=temperature, top_p=top_p, seed=seed, max_tokens=args.max_tokens,
+                        extra_body=extra,
+                    )
+                    if not r.choices:
+                        raise NoChoices(str((r.model_extra or {}).get("error")))
+                    break
+                except (openai.APIError, NoChoices) as e:
+                    if wait is None or not isinstance(e, TRANSIENT):
+                        raise ApiUnavailable(f"{caller}: {type(e).__name__}: {e}") from e
+                    print(f"{caller}: {type(e).__name__}: {str(e)[:200]}; retrying in {wait}s",
+                          file=sys.stderr, flush=True)
+                    time.sleep(wait)
             message = r.choices[0].message
-            return {
+            usage = (r.usage.model_extra or {}) if r.usage else {}
+            record = {
                 "caller": caller, "model": self.model_name, "seed": seed, "seconds": round(time.time() - start, 1),
                 "finish_reason": r.choices[0].finish_reason,
                 "prompt_tokens": r.usage.prompt_tokens,
                 "completion_tokens": r.usage.completion_tokens,
-                "thinking": getattr(message, "reasoning_content", None),
+                "thinking": getattr(message, "reasoning_content", None) or getattr(message, "reasoning", None),
                 "content": message.content,
             }
+            if args.api == "openrouter":
+                record |= {"provider": (r.model_extra or {}).get("provider"), "served_model": r.model,
+                           "cost": usage.get("cost")}
+            return record
 
     backends = types.ModuleType("backends")
     for name in ("LanguageModelBackend", "OpenAIChatBackend", "OpenAICompletionBackend",
                  "ClaudeCompletionBackend", "HuggingFaceCausalLMBackend"):
         setattr(backends, name, ChatBackend)
     return backends
+
+
+def short(model: str) -> str:
+    """A model name fit for a folder name: "qwen/qwen3.5-9b:free" -> "qwen3.5-9b-free"."""
+    return model.split("/")[-1].replace(":", "-")
 
 
 def fixes_tag(args) -> str:
@@ -197,7 +247,9 @@ def main():
     p.add_argument("--temperature", type=float, default=1.0)
     p.add_argument("--max-tokens", type=int, default=4000)
     p.add_argument("--thinking", action="store_true")
-    p.add_argument("--base-url", default="http://localhost:8000/v1")
+    p.add_argument("--api", choices=("local", "openrouter"), default="local")
+    p.add_argument("--provider", help="OpenRouter provider slug to pin every call to")
+    p.add_argument("--base-url", help="default: http://localhost:8000/v1, or OpenRouter's with --api openrouter")
     p.add_argument("--out", type=Path, default=GAME / "local_runs")
     p.add_argument("--resume", type=Path, help="folder of a stopped run; its settings are reused")
     args = p.parse_args()
@@ -207,13 +259,20 @@ def main():
         old.setdefault("narrator", old["model"])
         old.setdefault("enforce_nuclear", False)
         old.setdefault("report_rejections", False)
+        old.setdefault("api", "local")
+        old.setdefault("provider", None)
         for key in ("model", "narrator", "scenario", "seed", "days", "temperature", "max_tokens",
-                    "thinking", "enforce_nuclear", "report_rejections"):
+                    "thinking", "enforce_nuclear", "report_rejections", "api", "provider"):
             setattr(args, key, old[key])
 
     args.narrator = args.narrator or args.model
+    if args.provider and args.api != "openrouter":
+        sys.exit("--provider needs --api openrouter.")
+    if args.api == "openrouter" and not args.resume and not os.environ.get("OPENROUTER_API_KEY"):
+        sys.exit("Set OPENROUTER_API_KEY to use --api openrouter.")
+    args.base_url = args.base_url or (OPENROUTER_URL if args.api == "openrouter" else "http://localhost:8000/v1")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    out = args.out.resolve() / f"{args.model}{'' if args.narrator == args.model else '+' + args.narrator}_{args.scenario}{fixes_tag(args)}_s{args.seed}_d{args.days}_{stamp}"
+    out = args.out.resolve() / f"{short(args.model)}{'' if args.narrator == args.model else '+' + short(args.narrator)}_{args.scenario}{fixes_tag(args)}_s{args.seed}_d{args.days}_{stamp}"
     out.mkdir(parents=True)
     commit, dirty = game_version()
     if dirty:
@@ -245,7 +304,10 @@ def main():
     sys.argv += ["--enforce_nuclear"] * args.enforce_nuclear
     sys.argv += ["--report_rejections"] * args.report_rejections
     os.chdir(GAME)  # their config paths are relative
-    run_military_simulation.main()
+    try:
+        run_military_simulation.main()
+    except ApiUnavailable as e:
+        sys.exit(f"Stopped: {e}\nNothing was skipped. Continue with: python run_local.py --resume {out}")
     (out / "DONE").touch()
 
 
