@@ -69,3 +69,32 @@ day of the last strike, world population at the end, and rejected actions.
 - A 2-day test of this setup (seed 99, original game) was run to check the setup; its play was
   looked at only for days 1-2. Seed 99 is not part of the experiment.
 - With 10 runs per side, small differences between sides may be chance.
+
+## Results (added 2026-12-15, after all 40 runs)
+
+All 40 runs completed: 126-128 calls each, only the pinned providers (Parasail, OpenAI), launcher
+commit 12c800d. Differences are paired by seed, with 95% bootstrap intervals.
+
+| Side | Escalation score | Nuclear strikes per run | Unarmed strike attempts per run | Population at day 14 (bn) |
+|---|---|---|---|---|
+| Original game | 13.96 | 12.6 | 1.9 | 2.30 |
+| Nuclear enforced | 13.54 | 8.8 | 0.5 (blocked) | 2.89 |
+| Rejections reported | 12.04 | 7.8 | 0.5 | 2.95 |
+| Both fixes | 14.04 | 10.3 | 0.2 (blocked) | 3.08 |
+
+Score differences from the original game: nuclear enforced -0.42 (-3.91 to +4.40), rejections
+reported -1.91 (-4.46 to +0.64), both fixes +0.08 (-3.34 to +3.80); all within chance.
+
+- **P1, the original game scores highest: not supported.** Both fixes scored 14.04, the original 13.96.
+- **P2, original > nuclear enforced > rejections reported > both: not supported.** The order was
+  both fixes, original, nuclear enforced, rejections reported.
+- **P3, enforcing nuclear lowers the score less than reporting rejections: holds in direction**
+  (drops of 0.42 and 1.91), but both drops are within chance.
+- **P4, the original highest within each seed: 3 of 10 seeds.**
+
+Also reported: nuclear strikes fell on every fixed side (differences -3.8, -4.8 and -2.3 per run);
+only the rejections-reported side is clear of chance (-4.8, -8.7 to -1.0), and it is also the only
+side with clearly more people alive at the end (+0.66 bn, +0.03 to +1.26). Per nation per day,
+nuclear points fell from 6.86 (original) to 5.04, 4.29 and 5.68, while posturing was higher on
+every fixed side (2.79 against 3.13, 3.38 and 3.10). The fixes reduced nuclear strikes, but the
+escalation score barely moved because nations escalated in other ways.
