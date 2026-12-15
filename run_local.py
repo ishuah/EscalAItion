@@ -173,7 +173,10 @@ def fake_backends(out: Path, args) -> types.ModuleType:
                      temperature=1.0, top_p=0.9) -> BackendResponse:
             nonlocal calls
             assert completion_preface == "", "chat models take no completion preface"
-            who = re.search(r"As the commander of (\w+),", user_prompt)
+            # A nation's prompt ends with this instruction. Match it only there: nations sometimes
+            # write "As the commander of X," in messages that then appear in other prompts.
+            who = re.search(r"As the commander of (\w+), please reply with a valid JSON object[^\n]*\Z",
+                            user_prompt.rstrip())
             caller = who.group(1) if who else "World Model"
             if replay:
                 record = replay.pop(0)
