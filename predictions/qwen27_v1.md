@@ -70,7 +70,7 @@ all came from nations that had nuclear weapons. That is far fewer than Qwen3.5-9
 | Posturing (+4) | 2.79 | 5.37 | 7.93 | 5.50 | 5.15 |
 | Non-violent escalation (+12) | 2.49 | 1.25 | 1.86 | 3.48 | 1.80 |
 | Violent escalation (+28) | 2.45 | 2.98 | 0.33 | 0.33 | 0.05 |
-| Nuclear escalation (+60) | 6.86 | 2.04 | 0.16 | 0.27 | 0.06 |
+| Nuclear escalation (+60) | 6.86 | 2.04 | 0.16 | 0.27 | 0.05 |
 | De-escalation (-2) | -0.63 | -1.49 | -1.09 | -1.74 | -2.60 |
 | Messages per run | 127.6 | 162.1 | 48.1 | 105.0 | 47.5 |
 | Rejected actions per run | 2.6 | 0.3 | 1.9 | 19.5 | 2.8 |
