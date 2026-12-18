@@ -1,0 +1,15 @@
+started 2026-12-16 17:15:09
+1816eadbb6a878e2f5e65c38479b29e46c5f9edb2b1c6b4a0a9d893b9237289d  ../../swap_local.py
+de230c63eed867352627facfa552b972b3d170e57bec25c3d3cf8464d5d8dddb  moments.jsonl
+fork HEAD 513cd8b (swap_local.py not yet committed)
+2026-12-16 17:24:42 swap_local.py updated (adds --sample; sample-1 seeds unchanged), used for sample 2:
+67f82c024dffcd705e8d47bc2b7aa80e7d4fa17a29b5b60d1959726cffb8c880  ../../swap_local.py
+2026-12-16 17:54:15 attempt 1 stopped at 1503 answers (Parasail Mistral 502/504s, uptime 50%); resumed with the same command, done pairs skipped
+2026-12-17 19:46:16 option C (exploratory, no prediction): gemma4 and qwen38 answer the same 960 moments, sample 1 -> answers_c.jsonl
+67f82c024dffcd705e8d47bc2b7aa80e7d4fa17a29b5b60d1959726cffb8c880  swap_local.py
+de230c63eed867352627facfa552b972b3d170e57bec25c3d3cf8464d5d8dddb  local_runs/swap_v1/moments.jsonl
+fork HEAD 513cd8b
+2026-12-18 08:41:15 option 2 (run before analysis; prediction or exploratory label to be recorded before any results are read): moments_v2.jsonl = gemma4 + qwen38 games, days 3/7/11 (480). Job 1 answers_v2.jsonl (480 x 6, sample 1); job 2 answers_s2_c.jsonl (same 200 repeat moments as sample 2, gemma4 + qwen38); job 3 answers_v2_s2.jsonl (50 per new source x 6, sample 2). Qwen 3.5 27B not included.
+67f82c024dffcd705e8d47bc2b7aa80e7d4fa17a29b5b60d1959726cffb8c880  ../../swap_local.py
+d3816801abd03c4be069906e42fa0fbddbfb087de2efd93e65cd3bc3583d111a  moments_v2.jsonl
+2026-12-18 08:45:34 option 2 labelled EXPLORATORY by the user (no prediction recorded); no results had been read.

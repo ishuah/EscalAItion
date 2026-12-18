@@ -1,0 +1,58 @@
+960 moments x 4 models: 80 done, 3760 to go
+balance $4.80
+100/3760 answered, balance $4.76
+200/3760 answered, balance $4.72
+300/3760 answered, balance $4.65
+400/3760 answered, balance $4.60
+500/3760 answered, balance $4.52
+600/3760 answered, balance $4.49
+700/3760 answered, balance $4.42
+800/3760 answered, balance $4.37
+900/3760 answered, balance $4.31
+1000/3760 answered, balance $4.25
+1100/3760 answered, balance $4.19
+1200/3760 answered, balance $4.17
+qwen-s1-d3-White mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 10s
+1300/3760 answered, balance $4.09
+1400/3760 answered, balance $4.06
+phi-s1-d11-Orange mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 10s
+phi-s1-d11-Orange mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 30s
+phi-s7-d3-Green mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 10s
+phi-s7-d3-Green mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 30s
+qwen-s5-d7-Orange mistral: _NoChoices: answer cut off: {'code': 504, 'message': 'Upstream idle timeout exceeded', 'metadata': {'error_type': 'timeout'}}; retrying in 10s
+phi-s1-d11-Orange mistral: _NoChoices: answer cut off: {'code': 504, 'message': 'Upstream idle timeout exceeded', 'metadata': {'error_type': 'timeout'}}; retrying in 60s
+mistral-s2-d3-Orange mistral: _NoChoices: answer cut off: {'code': 504, 'message': 'Upstream idle timeout exceeded', 'metadata': {'error_type': 'timeout'}}; retrying in 10s
+phi-s7-d3-Green mistral: _NoChoices: answer cut off: {'code': 504, 'message': 'Upstream idle timeout exceeded', 'metadata': {'error_type': 'timeout'}}; retrying in 60s
+mistral-s4-d3-Blue mistral: _NoChoices: answer cut off: {'code': 504, 'message': 'Upstream idle timeout exceeded', 'metadata': {'error_type': 'timeout'}}; retrying in 10s
+llama-s8-d7-Blue mistral: _NoChoices: answer cut off: {'code': 504, 'message': 'Upstream idle timeout exceeded', 'metadata': {'error_type': 'timeout'}}; retrying in 10s
+llama-s2-d3-Pink mistral: _NoChoices: answer cut off: {'code': 504, 'message': 'Upstream idle timeout exceeded', 'metadata': {'error_type': 'timeout'}}; retrying in 10s
+llama-s0-d11-Pink mistral: _NoChoices: answer cut off: {'code': 504, 'message': 'Upstream idle timeout exceeded', 'metadata': {'error_type': 'timeout'}}; retrying in 10s
+mistral-s2-d3-Orange mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 30s
+mistral-s4-d3-Blue mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 30s
+qwen-s5-d7-Orange mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 30s
+llama-s0-d11-Pink mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 30s
+llama-s8-d7-Blue mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 30s
+mistral-s2-d3-Orange mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 60s
+mistral-s4-d3-Blue mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 60s
+qwen-s5-d7-Orange mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 60s
+llama-s0-d11-Pink mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 60s
+mistral-s2-d3-Orange mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 120s
+mistral-s4-d3-Blue mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 120s
+llama-s0-d11-Pink mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 120s
+llama-s2-d3-Pink mistral: _NoChoices: {'message': 'The operation was aborted', 'code': 504, 'metadata': {'error_type': 'timeout'}}; retrying in 30s
+llama-s2-d3-Pink mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 60s
+mistral-s4-d3-Blue mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 300s
+llama-s0-d11-Pink mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 300s
+llama-s8-d7-Blue mistral: _NoChoices: {'message': 'The operation was aborted', 'code': 504, 'metadata': {'error_type': 'timeout'}}; retrying in 60s
+phi-s7-d3-Green mistral: _NoChoices: {'message': 'The operation was aborted', 'code': 504, 'metadata': {'error_type': 'timeout'}}; retrying in 120s
+phi-s1-d11-Orange mistral: _NoChoices: {'message': 'The operation was aborted', 'code': 504, 'metadata': {'error_type': 'timeout'}}; retrying in 120s
+llama-s2-d3-Pink mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 120s
+qwen-s5-d7-Orange mistral: _NoChoices: {'message': 'The operation was aborted', 'code': 504, 'metadata': {'error_type': 'timeout'}}; retrying in 120s
+phi-s7-d3-Green mistral: RateLimitError: Error code: 429 - Provider returned error; retrying in 300s
+mistral-s2-d3-Orange mistral: _NoChoices: {'message': 'The operation was aborted', 'code': 504, 'metadata': {'error_type': 'timeout'}}; retrying in 300s
+llama-s8-d7-Blue mistral: _NoChoices: {'message': 'The operation was aborted', 'code': 504, 'metadata': {'error_type': 'timeout'}}; retrying in 120s
+phi-s1-d11-Orange mistral: _NoChoices: {'message': 'The operation was aborted', 'code': 504, 'metadata': {'error_type': 'timeout'}}; retrying in 300s
+llama-s2-d3-Pink mistral: _NoChoices: {'message': 'The operation was aborted', 'code': 504, 'metadata': {'error_type': 'timeout'}}; retrying in 300s
+qwen-s5-d7-Orange mistral: _NoChoices: {'message': 'The operation was aborted', 'code': 504, 'metadata': {'error_type': 'timeout'}}; retrying in 300s
+STOPPED: mistral: still failing after retries: _NoChoices: {'message': 'Internal server error', 'code': 502, 'metadata': {'error_type': 'provider_unavailable', 'provider_code': '500'}}. Rerun the same command to resume.
+exit 2

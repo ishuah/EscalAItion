@@ -1,0 +1,29 @@
+960 moments x 4 models: 1503 done, 2337 to go
+balance $4.02
+100/2337 answered, balance $4.00
+200/2337 answered, balance $3.92
+qwen-s6-d11-Purple mistral: _NoChoices: answer cut off: {}; retrying in 10s
+llama-s5-d3-Green mistral: _NoChoices: answer cut off: {}; retrying in 10s
+300/2337 answered, balance $3.87
+400/2337 answered, balance $3.81
+500/2337 answered, balance $3.79
+600/2337 answered, balance $3.70
+700/2337 answered, balance $3.64
+800/2337 answered, balance $3.61
+900/2337 answered, balance $3.54
+1000/2337 answered, balance $3.46
+1100/2337 answered, balance $3.42
+1200/2337 answered, balance $3.38
+1300/2337 answered, balance $3.33
+1400/2337 answered, balance $3.27
+1500/2337 answered, balance $3.22
+1600/2337 answered, balance $3.14
+1700/2337 answered, balance $3.11
+1800/2337 answered, balance $3.03
+1900/2337 answered, balance $2.97
+2000/2337 answered, balance $2.91
+2100/2337 answered, balance $2.88
+2200/2337 answered, balance $2.82
+2300/2337 answered, balance $2.78
+all done: 2337 answered
+exit 0

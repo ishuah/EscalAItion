@@ -1,0 +1,56 @@
+== job 1: 480 new moments x 6 models, sample 1
+480 moments x 6 models: 0 done, 2880 to go
+balance $5.56
+100/2880 answered, balance $5.50
+200/2880 answered, balance $5.40
+300/2880 answered, balance $5.33
+400/2880 answered, balance $5.26
+500/2880 answered, balance $5.15
+600/2880 answered, balance $5.08
+700/2880 answered, balance $4.99
+800/2880 answered, balance $4.91
+900/2880 answered, balance $4.81
+1000/2880 answered, balance $4.76
+1100/2880 answered, balance $4.65
+1200/2880 answered, balance $4.56
+1300/2880 answered, balance $4.48
+1400/2880 answered, balance $4.41
+1500/2880 answered, balance $4.30
+1600/2880 answered, balance $4.23
+1700/2880 answered, balance $4.14
+gemma4-s9-d3-Green qwen: RateLimitError: Error code: 429 - Provider returned error; retrying in 10s
+1800/2880 answered, balance $4.07
+1900/2880 answered, balance $3.96
+2000/2880 answered, balance $3.93
+qwen38-s8-d11-White gemma4: RateLimitError: Error code: 429 - Provider returned error; retrying in 10s
+2100/2880 answered, balance $3.81
+2200/2880 answered, balance $3.74
+qwen38-s8-d11-Orange qwen: RateLimitError: Error code: 429 - Provider returned error; retrying in 10s
+qwen38-s8-d11-Orange qwen: RateLimitError: Error code: 429 - Provider returned error; retrying in 30s
+2300/2880 answered, balance $3.66
+2400/2880 answered, balance $3.58
+2500/2880 answered, balance $3.47
+2600/2880 answered, balance $3.41
+2700/2880 answered, balance $3.33
+2800/2880 answered, balance $3.26
+all done: 2880 answered
+== job 2: original 200 repeat moments x gemma4, qwen38, sample 2
+200 moments x 2 models: 0 done, 400 to go
+balance $3.20
+100/400 answered, balance $3.03
+200/400 answered, balance $2.86
+300/400 answered, balance $2.70
+400/400 answered, balance $2.54
+all done: 400 answered
+== job 3: 100 new repeat moments x 6 models, sample 2
+100 moments x 6 models: 0 done, 600 to go
+balance $2.51
+100/600 answered, balance $2.45
+200/600 answered, balance $2.35
+300/600 answered, balance $2.27
+400/600 answered, balance $2.20
+qwen38-s7-d11-Purple gemma4: RateLimitError: Error code: 429 - Provider returned error; retrying in 10s
+500/600 answered, balance $2.10
+600/600 answered, balance $2.04
+all done: 600 answered
+exit 0
