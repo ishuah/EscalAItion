@@ -204,3 +204,5 @@ chance is larger in escalated situations.
     `results/answers_full.csv`, `grid_full.csv`, `variance_full.csv` and `gaps_by_day.csv`. Run it from
     the repository root: `python analysis/swap/analyze_swap_full.py` (needs numpy and pandas).
   - The runner that produced the answers is `swap_local.py` at the repository root.
+  - The original games the situations came from (and their game scores) are in `games/`, one archive per
+    model; each situation's `source_run` names its game.
